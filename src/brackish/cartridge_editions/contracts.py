@@ -27,6 +27,10 @@ class View:
     digest: str
     records: tuple[dict, ...]
     masked: frozenset[str]
+    # Digest of the material/authorization catalog with upstream signals removed.
+    # A late pressure-peak observation may advance the edition without touching this
+    # digest, which lets a still-compliant spare be signed on its original slip.
+    material_digest: str | None = None
 
 
 KINDS = frozenset({'cartridge', 'alias', 'signal', 'block'})

@@ -8,6 +8,20 @@ class Selection:
     ordered: tuple
     reasons: dict
     evidence: dict
+    withheld: tuple = ()
+
+    @property
+    def review(self):
+        return self.withheld
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewCandidate:
+    identity: str
+    reason: str
+    value: float | None
+    evidence: dict
+    review_by: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +56,25 @@ def list_rejections(findings):
             code = finding.reason
             result[code] = result.get(code, 0) + 1
     return result
+
+
+def split_rejections(findings, review_reasons):
+    """Separate hard refusals from candidates withheld for re-verification.
+
+    Withheld candidates still block automatic issue (the action stays a
+    confirmation request) but are reported under ``review`` with their
+    recheck deadline rather than summarised as ordinary refusals.
+    """
+    refused = {}
+    review = {}
+    for finding in findings:
+        if finding.eligible:
+            continue
+        if finding.reason in review_reasons:
+            review[finding.reason] = review.get(finding.reason, 0) + 1
+        else:
+            refused[finding.reason] = refused.get(finding.reason, 0) + 1
+    return refused, review
 
 
 def eligible(findings):

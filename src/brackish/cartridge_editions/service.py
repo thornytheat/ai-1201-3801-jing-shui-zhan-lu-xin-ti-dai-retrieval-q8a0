@@ -75,7 +75,13 @@ class Editions:
             block = json.loads(raw['body'])
             if block['scope'] in (scope, 'global') and block.get('valid_from', '') <= when < block.get('valid_until', '9999'):
                 active_blocks.add(block['target'])
-        return View(generation, cursor, safety, fingerprint(snapshot), rows, frozenset(active_blocks))
+        # Material digest: catalog and authorization only, upstream `signal`
+        # observations excluded. A late pressure-peak record may advance the
+        # edition without invalidating a slip's signable candidates.
+        material = {row['id']: row for row in rows if row.get('kind') != 'signal'}
+        digest = fingerprint({'records': material, 'masked': sorted(active_blocks)})
+        return View(generation, cursor, safety, fingerprint(snapshot), rows,
+                    frozenset(active_blocks), digest)
 
     @staticmethod
     def status(con):

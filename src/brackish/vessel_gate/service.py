@@ -1,5 +1,6 @@
 from .handover import attach_handover, validity_evidence
-from .contracts import Finding, number, private_groups, supports
+from .contracts import (PEAK_MARGIN_KPA, Finding, number, observe_peak,
+                        pressure_facts, private_groups, supports)
 from ..membrane_postings.contracts import reachable
 
 
@@ -16,7 +17,32 @@ def admit(candidate, view, request, groups):
     reason, value, evidence = check(attributes, request.facts, request.at)
     if reason:
         return Finding(candidate, False, reason)
-    return attach_handover(Finding(candidate, True, 'admissible', value, 'catalog', evidence), request)
+    observation = observe_peak(view.records, request.scope, candidate.identity, request.at)
+    reason, evidence = surge_gate(attributes, request.facts, evidence, observation)
+    facts = pressure_facts(evidence, attributes, request.facts, observation)
+    if reason:
+        facts['review_reason'] = reason
+        return Finding(candidate, False, reason, facts=facts)
+    value = facts['pressure_headroom_kpa']
+    return attach_handover(Finding(candidate, True, 'admissible', value, 'catalog', facts), request)
+
+
+def surge_gate(catalog, facts, evidence, observation):
+    """Apply startup-peak signability on top of the catalog pressure rating.
+
+    A spare whose rated pressure does not clear a known live peak is never
+    signable. A spare with a narrow headroom cannot be signed while the peak
+    observation is missing or expired, and is held for re-verification.
+    """
+    rated = number(catalog, 'rated_kpa', minimum=1, maximum=5000)
+    operating = facts['pressure_kpa']
+    peak = observation.kpa
+    if peak is not None and rated is not None and rated <= peak:
+        return 'insufficient_pressure_rating', evidence
+    governing = max(operating, peak) if peak is not None else operating
+    if peak is None and rated is not None and rated - governing < PEAK_MARGIN_KPA:
+        return 'pending_peak_verification', evidence
+    return None, evidence
 
 
 def evaluate(candidates, view, request, groups):
@@ -41,9 +67,11 @@ def check(catalog, facts, at):
     if stock is None or int(required) != required or not 1 <= required <= stock:
         return 'insufficient_pickable_stock', None, None
     micron = number(catalog, 'microns', minimum=.01, maximum=1000)
-    if micron is None or micron > facts.get('max_microns', 200):
+    limit = facts.get('max_microns', 200)
+    if micron is None or micron > limit:
         return 'filtration_spec_mismatch', None, None
-    return None, cap - pressure, {'connector': interface, 'pick_quantity': int(required), 'microns': micron}
+    return None, cap - pressure, {'connector': interface, 'pick_quantity': int(required),
+                                 'microns': micron, 'max_microns': limit}
 
 
 

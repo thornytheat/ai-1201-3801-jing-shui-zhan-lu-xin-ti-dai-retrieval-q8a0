@@ -1,8 +1,10 @@
 import json
 from secrets import token_hex
-from .contracts import audience_signature, input_signature, same_edition, same_principal, ticket_id
+from .contracts import (audience_signature, input_signature, same_edition, same_material,
+                        same_principal, ticket_id)
 from ..cartridge_message.contracts import InputProblem
 from ..cartridge_editions.contracts import ShiftConflict, serialize
+from ..vessel_gate.contracts import observe_peak, signoff_problem
 
 
 LOG_DDL = """
@@ -32,11 +34,13 @@ def check_replay(con, request, principal, view, payload):
     existing = look_up(con, identity)
     if existing is None:
         return identity, None
-    if not same_principal(existing, principal) or not same_edition(existing, view):
+    if not same_principal(existing, principal):
         raise ShiftConflict('receipt_identity_conflict', head=view.cursor)
+    recorded = json.loads(existing['result'])
     if existing['request_hash'] != input_signature(payload):
         raise ShiftConflict('request_id_reused', head=view.cursor)
-    recorded = json.loads(existing['result'])
+    if not same_edition(existing, view) and not same_material(recorded, view):
+        raise ShiftConflict('receipt_identity_conflict', head=view.cursor)
     if safety_changed(recorded, view) or potential_expiry(recorded, request.at):
         raise ShiftConflict('request_receipt_expired', head=view.cursor)
     return identity, recorded
@@ -54,9 +58,9 @@ def file_receipt(con, evidence, request, principal, view, payload, ticket):
 
 def open_receipt(con, ticket, principal, view):
     stored = look_up(con, ticket)
-    if stored is not None and same_principal(stored, principal) and same_edition(stored, view):
+    if stored is not None and same_principal(stored, principal):
         saved = json.loads(stored['result'])
-        if not safety_changed(saved, view):
+        if (same_edition(stored, view) or same_material(saved, view)) and not safety_changed(saved, view):
             return saved
     return None
 
@@ -137,15 +141,27 @@ def register_handover(con, receipt, choice, scope, view, principal, moment):
     source = open_receipt(con, receipt, principal, view)
     if source is None or source['plant'] != scope:
         raise InputProblem('unknown_or_invalidated_receipt', 'receipt')
-    limit = source['decision_window']['valid_by_choice'].get(choice)
-    if limit is not None and not source['as_of'] <= moment.isoformat() < limit:
-        raise InputProblem('handover_outside_current_proof_window', 'choice')
     if choice in view.masked:
         raise ShiftConflict('cartridge_choice_on_operational_hold', head=view.cursor)
     candidates = [entry for entry in source['pickable_cartridges'] if entry['id'] == choice]
-    if len(candidates) != 1:
-        raise InputProblem('not_on_cartridge_decision', 'choice')
-    evidence = candidates[0]['evidence']
+    evidence = candidates[0]['evidence'] if len(candidates) == 1 else None
+    if evidence is None:
+        # A late peak record may have frozen the original primary onto the slip.
+        # The slip (and its material catalog) is unchanged, so a spare recorded
+        # as withheld for re-verification can still be signed if the fresh peak
+        # now clears it — but never a spare that fails the live peak or aperture.
+        evidence = current_choice_evidence(source, choice, view, moment)
+        if evidence is None:
+            raise InputProblem('not_on_cartridge_decision', 'choice')
+    observation = observe_peak(view.records, scope, choice, moment)
+    problem = signoff_problem(evidence, observation)
+    if problem is not None:
+        raise InputProblem(problem, 'choice')
+    limit = source['decision_window']['valid_by_choice'].get(choice)
+    if limit is None:
+        limit = source['decision_window'].get('review_by_choice', {}).get(choice)
+    if limit is not None and not source['as_of'] <= moment.isoformat() < limit:
+        raise InputProblem('handover_outside_current_proof_window', 'choice')
     if 'stock_after_pick' not in evidence:
         raise InputProblem('missing_stock_after_pick', 'evidence')
     marker = serialize(evidence['stock_after_pick'])
@@ -157,6 +173,42 @@ def register_handover(con, receipt, choice, scope, view, principal, moment):
     return {'receipt': receipt, 'cartridge_choice': choice, 'action': 'reconcile-pick', 'label': '领料凭条核对',
              'first_checked_at': recorded['checked_at'], 'changed':status.rowcount == 1,
              'stock_after_pick':json.loads(recorded['stock_after_pick']), 'cursor':view.cursor}
+
+
+def current_choice_evidence(source, choice, view, moment):
+    """Re-materialise a withheld spare still listed on the slip for signing.
+
+    Only candidates the slip explicitly withheld for re-verification qualify,
+    and only while their recheck cutoff is still open. The stock figure is
+    re-derived from the material catalog so the signature does not rest on a
+    stale bin balance.
+    """
+    withheld = {entry['id']: entry for entry in source.get('review_required', ())}
+    entry = withheld.get(choice)
+    if entry is None:
+        return None
+    review_by = entry.get('review_by')
+    if not isinstance(review_by, str) or not source['as_of'] <= moment.isoformat() < review_by:
+        raise InputProblem('handover_outside_current_proof_window', 'choice')
+    attributes = material_attributes(view, choice)
+    if attributes is None:
+        return None
+    available = attributes.get('available_units')
+    required = entry['evidence'].get('pick_quantity', 1)
+    if not isinstance(available, (int, float)) or available < required:
+        raise InputProblem('insufficient_pickable_stock', 'choice')
+    rebuilt = dict(entry['evidence'], stock_after_pick=available - required,
+                   rated_kpa=attributes.get('rated_kpa'),
+                   microns=attributes.get('microns'))
+    return rebuilt
+
+
+def material_attributes(view, choice):
+    for row in view.records:
+        if row.get('kind') == 'cartridge' and row.get('id') == choice:
+            return row.get('attributes', {})
+    return None
+
 
 
 def handover_history(con, principal, scope, cursor):
