@@ -1,0 +1,26 @@
+{
+  "publication": "cartridge-stop-notice",
+  "expected_cursor": 1,
+  "changes": [
+    {
+      "id": "pause-cartridge-001",
+      "kind": "block",
+      "op": "put",
+      "body": {
+        "scope": "delta-intake",
+        "target": "cartridge-001",
+        "valid_from": "2030-06-05T14:00:00Z"
+      }
+    },
+    {
+      "id": "cartridge-incomplete",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "scope": "delta-intake",
+        "label": "",
+        "attributes": {}
+      }
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "publication": "cartridge-opening-sheet",
+  "expected_cursor": 0,
+  "changes": [
+    {
+      "id": "cartridge-001",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "label": "FX-120 ceramic particulate cartridge",
+        "text": "Ceramic CX10 diffuse inlet with 10 micron rating",
+        "scope": "delta-intake",
+        "attributes": {
+          "connector": "cx10",
+          "approved_media": [
+            "brackish",
+            "utility-water"
+          ],
+          "rated_kpa": 620,
+          "available_units": 12,
+          "microns": 15
+        },
+        "terms": [
+          "ceramic"
+        ]
+      }
+    },
+    {
+      "id": "cartridge-004",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "label": "FX-120 ceramic particulate cartridge / exception",
+        "text": "Ceramic CX10 diffuse inlet with 10 micron rating",
+        "scope": "delta-intake",
+        "attributes": {
+          "connector": "threaded-m18",
+          "approved_media": [
+            "brackish",
+            "utility-water"
+          ],
+          "rated_kpa": 620,
+          "available_units": 12,
+          "microns": 15
+        },
+        "terms": [
+          "ceramic"
+        ]
+      }
+    },
+    {
+      "id": "cartridge-010",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "label": "FX-120 ceramic particulate cartridge / affiliate only",
+        "text": "Ceramic CX10 diffuse inlet with 10 micron rating",
+        "scope": "delta-intake",
+        "attributes": {
+          "connector": "cx10",
+          "approved_media": [
+            "brackish",
+            "utility-water"
+          ],
+          "rated_kpa": 620,
+          "available_units": 12,
+          "microns": 15
+        },
+        "groups": [
+          "regional-supervisor"
+        ]
+      }
+    },
+    {
+      "id": "cartridge-018",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "label": "FX-120 ceramic particulate cartridge / next schedule",
+        "text": "Ceramic CX10 diffuse inlet with 10 micron rating",
+        "scope": "delta-intake",
+        "attributes": {
+          "connector": "cx10",
+          "approved_media": [
+            "brackish",
+            "utility-water"
+          ],
+          "rated_kpa": 620,
+          "available_units": 12,
+          "microns": 15
+        },
+        "valid_from": "2030-06-07T09:00:00Z"
+      }
+    },
+    {
+      "id": "cartridge-025",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "label": "FX-120 ceramic particulate cartridge / previous schedule",
+        "text": "Ceramic CX10 diffuse inlet with 10 micron rating",
+        "scope": "delta-intake",
+        "attributes": {
+          "connector": "cx10",
+          "approved_media": [
+            "brackish",
+            "utility-water"
+          ],
+          "rated_kpa": 620,
+          "available_units": 12,
+          "microns": 15
+        },
+        "valid_until": "2030-06-05T13:58:00Z"
+      }
+    },
+    {
+      "id": "cartridge-031",
+      "kind": "cartridge",
+      "op": "put",
+      "body": {
+        "label": "FX-120 ceramic particulate cartridge / neighboring region",
+        "text": "Ceramic CX10 diffuse inlet with 10 micron rating",
+        "scope": "separate-branch",
+        "attributes": {
+          "connector": "cx10",
+          "approved_media": [
+            "brackish",
+            "utility-water"
+          ],
+          "rated_kpa": 620,
+          "available_units": 12,
+          "microns": 15
+        }
+      }
+    },
+    {
+      "id": "cartridge-terms",
+      "kind": "alias",
+      "op": "put",
+      "body": {
+        "scope": "delta-intake",
+        "target": "cartridge-001",
+        "terms": [
+          "ＦＸ－１２",
+          "regional designation"
+        ]
+      }
+    }
+  ]
+}
